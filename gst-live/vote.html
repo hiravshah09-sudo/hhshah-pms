@@ -103,22 +103,30 @@ if(!room||(!MOCK&&!/^https:\/\//.test(dbu))){view.innerHTML='<p>This link is inc
 else{
   const db=window.LiveDB.connect({mock:MOCK,db:dbu,room});
   let cid=get('gstlive-cid');if(!cid){cid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);put('gstlive-cid',cid)}
-  db.onConn(v=>{st.textContent=v?'● Connected':'○ Reconnecting…';st.className='st'+(v?'':' off');if(v)db.set('/joined/'+cid,Date.now()).catch(()=>{})});
-  let lastKey='';
-  db.on(t=>{const s=t&&t.live;
-    if(!s||s.type!=='poll'){const k='idle';if(k===lastKey)return;lastKey=k;
+  let ended=false,lastKey='';
+  const endView=()=>{ended=true;try{db.close()}catch(e){}st.textContent='Disconnected';st.className='st off';
+    view.className='card idle';view.innerHTML='<p><b>The speaker has closed live voting.</b></p><p class="msg">Thank you for taking part. If voting reopens, tap below or scan the QR again.</p><div class="opts"><button type="button" id="rejoin"><b>↻</b><span>Rejoin</span></button></div>';
+    document.getElementById('rejoin').addEventListener('click',()=>location.reload())};
+  db.onConn(v=>{if(ended)return;st.textContent=v?'● Connected':'○ Reconnecting…';st.className='st'+(v?'':' off');if(v)db.set('/joined/'+cid,Date.now()).catch(()=>{})});
+  let conn=false,lastJoin=0;db.onConn(v=>{conn=v});
+  db.on(t=>{if(ended)return;const s=t&&t.live;
+    if(conn&&s&&s.type!=='ended'&&!(t.joined&&t.joined[cid])&&Date.now()-lastJoin>5000){lastJoin=Date.now();db.set('/joined/'+cid,Date.now()).catch(()=>{})}
+    if(s&&s.type==='ended'){endView();return}
+    if(!s||s.type!=='poll'){const k='idle|'+(s&&s.title||'');if(k===lastKey)return;lastKey=k;
       view.className='card idle';view.innerHTML='<div class="pulse"></div><p>You are in. The next question will appear here when the speaker reaches it.</p>'+(s&&s.title?`<p class="msg">Now on screen: ${esc(s.title)}</p>`:'');return}
-    const vk='gstlive-v-'+room+'-'+s.id,mine=get(vk),key=s.id+'|'+(mine||'')+'|'+(s.revealed?1:0);if(key===lastKey)return;lastKey=key;
+    /* this phone's vote is read from the database, so a Reset on the screen unlocks the phone */
+    const v=t.votes&&t.votes[s.id]&&t.votes[s.id][cid];const mine=Number.isInteger(v)?v:null;
+    const key=s.id+'|'+(mine===null?'':mine)+'|'+(s.revealed?1:0);if(key===lastKey)return;lastKey=key;
     view.className='card';
     view.innerHTML=`<p class="sec">${s.quiz?'Live poll':'Survey'}</p><p class="q">${esc(s.q)}</p><div class="opts">${s.opts.map((o,i)=>{
-      const cls=[mine!==null&&+mine===i?'mine':'',s.revealed&&s.ans===i?'right':''].join(' ').trim();
-      return `<button type="button" data-i="${i}" class="${cls}" ${mine!==null||s.revealed?'disabled':''}><b>${'ABCD'[i]}</b><span>${esc(o)}</span></button>`}).join('')}</div>`+
-      (mine!==null?`<p class="msg ok">Vote recorded: ${'ABCD'[+mine]}. Watch the screen for results.</p>`:(s.revealed?'<p class="msg">Voting is closed for this question.</p>':'<p class="msg">Tap one answer.</p>'))+
-      (s.revealed&&s.why?`<div class="why"><b>Answer ${'ABCD'[s.ans]}.</b> ${esc(s.why)}${mine!==null?(+mine===s.ans?' <b>You got it right.</b>':''):''}</div>`:'');
-    view.querySelectorAll('button[data-i]:not([disabled])').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.i;
+      const cls=[mine===i?'mine':'',s.revealed&&s.ans===i?'right':''].join(' ').trim();
+      return `<button type="button" data-i="${i}" class="${cls}" ${s.revealed?'disabled':''}><b>${'ABCD'[i]}</b><span>${esc(o)}</span></button>`}).join('')}</div>`+
+      (s.revealed?(mine!==null?`<p class="msg ok">Your vote: ${'ABCD'[mine]}. Voting is closed for this question.</p>`:'<p class="msg">Voting is closed for this question.</p>')
+        :(mine!==null?`<p class="msg ok">Vote recorded: ${'ABCD'[mine]}. Tap another answer to change it.</p>`:'<p class="msg">Tap one answer.</p>'))+
+      (s.revealed&&s.why?`<div class="why"><b>Answer ${'ABCD'[s.ans]}.</b> ${esc(s.why)}${mine!==null&&mine===s.ans?' <b>You got it right.</b>':''}</div>`:'');
+    view.querySelectorAll('button[data-i]:not([disabled])').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.i;if(i===mine)return;
       view.querySelectorAll('button[data-i]').forEach(x=>x.disabled=true);
-      db.push('/votes/'+s.id,i).then(()=>{put(vk,String(i));lastKey='';db.on&&0;view.querySelector('.msg').textContent='Vote recorded: '+'ABCD'[i]+'. Watch the screen for results.';view.querySelector('.msg').className='msg ok';b.classList.add('mine')})
-        .catch(()=>{view.querySelectorAll('button[data-i]').forEach(x=>x.disabled=false);view.querySelector('.msg').textContent='Could not send. Check your internet and tap again.'})}))});
+      db.set('/votes/'+s.id+'/'+cid,i).catch(()=>{view.querySelectorAll('button[data-i]').forEach(x=>x.disabled=false);view.querySelector('.msg').textContent='Could not send. Check your internet and tap again.'})}))});
 }
 }
 </script>
