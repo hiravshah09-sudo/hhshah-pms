@@ -3178,7 +3178,7 @@ document.querySelectorAll('.setup').forEach(f=>{f.querySelector('.cfg-db').value
     document.querySelectorAll('.setup').forEach(g=>{g.querySelector('.cfg-db').value=cfg.db;g.querySelector('.cfg-page').value=cfg.page});
     f.querySelector('.cfg-msg').textContent=cfg.db?'Saved. Connecting…':'Saved. Live voting stays off without a database URL.';connect()});
   const clr=f.querySelector('.cfg-clear');clr.addEventListener('click',()=>{if(!db){f.querySelector('.cfg-msg').textContent='Not connected.';return}
-    if(clr.dataset.arm){db.remove('/votes');db.remove('/joined');delete clr.dataset.arm;clr.textContent='Clear all votes in this room';f.querySelector('.cfg-msg').textContent='All phone votes cleared for '+room()+'.'}
+    if(clr.dataset.arm){db.remove('/votes');db.remove('/joined');POLLS[day].forEach(q=>psave(q.id,{c:[0,0,0,0],shown:false,revealed:false}));document.querySelectorAll('#'+day+' .poll').forEach(drawPoll);lastSig=null;announce();delete clr.dataset.arm;clr.textContent='Clear all votes in this room';f.querySelector('.cfg-msg').textContent='All phone votes and hand counts cleared for '+room()+'.'}
     else{clr.dataset.arm=1;clr.textContent='Click again to confirm';setTimeout(()=>{if(clr.dataset.arm){delete clr.dataset.arm;clr.textContent='Clear all votes in this room'}},4000)}})});
 /* ---------- disconnect all phones ---------- */
 function toast(m){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');
@@ -3197,6 +3197,8 @@ let lastX=0;addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest
 /* ---------- polls ---------- */
 const pst=id=>store.get('p-'+id,{c:[0,0,0,0],shown:false,revealed:false});
 const psave=(id,s)=>store.set('p-'+id,s);
+/* every poll opens with results and answer hidden, whatever was pressed in an earlier test; hand counts are kept */
+['d1','d2'].forEach(d=>POLLS[d].forEach(q=>{const v=pst(q.id);if(v.shown||v.revealed){v.shown=false;v.revealed=false;psave(q.id,v)}}));
 function liveCounts(id,n){const c=new Array(n).fill(0);const v=tree&&tree.votes&&tree.votes[id];if(v)Object.values(v).forEach(x=>{if(Number.isInteger(x)&&x>=0&&x<n)c[x]++});return c}
 function counts(p){const id=p.id||p.dataset.id,n=(p.opts||p.querySelectorAll('.opt')).length,s=pst(id),lc=liveCounts(id,n);return {m:s.c.slice(0,n),l:lc,all:lc.map((v,i)=>v+(s.c[i]||0))}}
 function drawPoll(p){const s=pst(p.dataset.id),C=counts(p),tot=C.all.reduce((a,b)=>a+b,0),ans=+p.dataset.ans;
