@@ -88,7 +88,7 @@ kbd{font:600 11px ui-monospace,Consolas,monospace;color:var(--muted);margin-left
   <button type="button" data-key="r">Show results<kbd>R</kbd></button>
   <button type="button" data-key="t">Timer 20 s<kbd>T</kbd></button>
   <button type="button" data-key="s">Sound on/off<kbd>S</kbd></button>
-  <button type="button" data-key="m">Music mode<kbd>M</kbd></button>
+  <button type="button" data-key="m">Poll music on/off<kbd>M</kbd></button>
   <button type="button" data-key=".">Black screen<kbd>.</kbd></button>
   <span class="spacer"></span>
   <button type="button" data-key="1">Day 1</button><button type="button" data-key="2">Day 2</button>
@@ -136,7 +136,7 @@ function render(){if(!st)return;
   $('ntitle').textContent=st.title||'';
   if($('notes').dataset.k!==st.day+st.idx){$('notes').textContent=(st.notes||'').trim()||'(No notes for this slide.)';$('notes').scrollTop=0;$('notes').dataset.k=st.day+st.idx}
   $('phones').textContent=st.badge||'–';
-  const s=st.snd||{};const ml={poll:'music on polls',all:'music always',off:'music off'};
+  const s=st.snd||{};const ml={poll:'poll music on',off:'poll music off'};
   const sOK=s.ac&&s.acState==='running';
   $('sound').textContent=!sOK?'SOUND NOT ENABLED':(s.on?'Sound on · '+(ml[s.mode]||''):'Sound off');
   $('sound').classList.toggle('warn',!sOK);

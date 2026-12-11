@@ -3158,7 +3158,8 @@ const VIEW=(new URLSearchParams(location.search).get('view')||'').replace(/[^a-z
 /* ---------- sound (all generated in the browser; no audio files) ---------- */
 const SND=VIEW?{play(){},prime(){},onTree(){},evalMusic(){},timer(){},state(){return {}}}:(()=>{
   let ac=null,master=null,sfx=null,mus=null,noiseBuf=null,skipBtn=false;
-  let on=store.get('snd-on',true),mode=store.get('snd-mode','poll'); /* music: poll | all | off */
+  let on=store.get('snd-on',true),mode=store.get('snd-mode','poll'); /* music: poll | off (never continuous) */
+  if(mode!=='off')mode='poll';
   const N=n=>440*Math.pow(2,(n-69)/12);
   function unlock(e){
     if(!ac){
@@ -3192,6 +3193,7 @@ const SND=VIEW?{play(){},prime(){},onTree(){},evalMusic(){},timer(){},state(){re
   /* the sounds */
   const FX={
     slide(t){noise(t,0.3,{g:0.09,f:450,f2:2600,q:0.8,a:0.08})},                                   /* soft whoosh */
+    section(t){noise(t,0.35,{g:0.08,f:400,f2:3000,q:0.8,a:0.08});[67,72,76,79].forEach((n,i)=>tone(N(n),t+0.12+i*0.09,0.6,{g:0.08}))}, /* new section chime */
     join(t){tone(N(76),t,0.13,{g:0.16});tone(N(83),t+0.09,0.2,{g:0.16})},                          /* two-note "bloop" */
     vote(t){const p=[72,74,76,79,81,84];tone(N(p[Math.floor(Math.random()*p.length)]),t,0.1,{type:'triangle',g:0.15})}, /* pop */
     change(t){tone(N(79),t,0.08,{type:'triangle',g:0.08})},                                        /* vote changed */
@@ -3224,7 +3226,7 @@ const SND=VIEW?{play(){},prime(){},onTree(){},evalMusic(){},timer(){},state(){re
     if(want){tok++;if(!iv){nextT=t+0.05;step=0;iv=setInterval(sched,50)}mus.gain.linearRampToValueAtTime(0.9,t+1.2)}
     else{const my=++tok;mus.gain.linearRampToValueAtTime(0,t+0.8);setTimeout(()=>{if(my===tok&&iv){clearInterval(iv);iv=null}},900)}}
   function evalMusic(){let pollOpen=false;try{const cur=slides()[idx];const p=cur&&cur.querySelector('.poll');pollOpen=!!p&&!p.classList.contains('revealed')}catch(x){}
-    const want=on&&(mode==='all'||(mode==='poll'&&pollOpen));if(want!==musicOn||(want&&!iv))setMusic(want)}
+    const want=on&&mode==='poll'&&pollOpen;if(want!==musicOn||(want&&!iv))setMusic(want)}
 
   /* votes and phones joining, from the live database */
   let primeUntil=0,lastV=null,lastJ=0,lastSig='';
@@ -3243,7 +3245,8 @@ const SND=VIEW?{play(){},prime(){},onTree(){},evalMusic(){},timer(){},state(){re
         if(/\brevealed\b/.test(now)&&!/\brevealed\b/.test(was))play('reveal');
         else if(/\bshown\b/.test(now)&&!/\bshown\b/.test(was))play('results')});evalMusic()});
   document.querySelectorAll('.poll').forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['class'],attributeOldValue:true}));
-  document.querySelectorAll('.deck-slide').forEach(s=>s.addEventListener('enter',()=>{play('slide');setTimeout(evalMusic,0)}));
+  let lastSec=null;document.querySelectorAll('.deck-slide').forEach(s=>s.addEventListener('enter',()=>{const sec=(s.parentElement&&s.parentElement.id||'')+'|'+(s.dataset.session||'');
+    play(lastSec!==null&&sec!==lastSec?'section':'slide');lastSec=sec;setTimeout(evalMusic,0)}));
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.poll .reset'))play('reset')});
 
   /* countdown timer (T) */
@@ -3261,13 +3264,13 @@ const SND=VIEW?{play(){},prime(){},onTree(){},evalMusic(){},timer(){},state(){re
   btn.style.cssText='position:fixed;top:52px;left:14px;z-index:9997;background:rgba(11,20,48,.85);color:#9FB3C8;border:1px solid rgba(34,211,238,.35);border-radius:999px;padding:5px 12px;font:600 12px/1.2 "JetBrains Mono",monospace;cursor:pointer;transition:opacity .4s';
   document.body.appendChild(btn);
   let ft;const wakeBtn=()=>{btn.style.opacity='1';clearTimeout(ft);ft=setTimeout(()=>btn.style.opacity='0.25',3000)};addEventListener('mousemove',wakeBtn);wakeBtn();
-  const ML={poll:'music on polls',all:'music always',off:'music off'};
+  const ML={poll:'poll music on',off:'poll music off'};
   function drawBtn(){btn.textContent=!ac?'🔇 Click anywhere to enable sound':(on?'🔊 Sound on · '+ML[mode]:'🔇 Sound off')}
   drawBtn();
   function toggle(){on=!on;store.set('snd-on',on);if(master)master.gain.setTargetAtTime(on?1:0,ac.currentTime,0.05);if(on)play('on');evalMusic();drawBtn();
     if(typeof toast==='function')toast(on?'Sound on (S to mute)':'Sound off (S to turn on)')}
-  function cycle(){mode={poll:'all',all:'off',off:'poll'}[mode];store.set('snd-mode',mode);evalMusic();drawBtn();
-    if(typeof toast==='function')toast('Background music: '+{poll:'plays while a poll is open',all:'always on',off:'off'}[mode]+' (M to change)')}
+  function cycle(){mode=mode==='poll'?'off':'poll';store.set('snd-mode',mode);evalMusic();drawBtn();
+    if(typeof toast==='function')toast('Poll music: '+(mode==='poll'?'on (plays only while a poll is open)':'off')+' (M to change)')}
   btn.addEventListener('click',()=>{if(skipBtn){skipBtn=false;return}toggle()});
   addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.closest&&e.target.closest('input,textarea'))return;
     const k=e.key;if(k==='s'||k==='S')toggle();else if(k==='m'||k==='M')cycle();else if(k==='t'||k==='T')timer(20)});
