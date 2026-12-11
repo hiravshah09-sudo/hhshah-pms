@@ -3232,9 +3232,10 @@ const SND=(()=>{
     lastV=n;lastJ=j;lastSig=sig}
 
   /* results / reveal, whichever way they are triggered */
-  const mo=new MutationObserver(ms=>{ms.forEach(m=>{const was=m.oldValue||'',now=m.target.className;
-      if(/\brevealed\b/.test(now)&&!/\brevealed\b/.test(was))play('reveal');
-      else if(/\bshown\b/.test(now)&&!/\bshown\b/.test(was))play('results')});evalMusic()});
+  const mo=new MutationObserver(ms=>{const first=new Map();ms.forEach(m=>{if(!first.has(m.target))first.set(m.target,m.oldValue||'')});
+      first.forEach((was,el)=>{const now=el.className;   /* compare state before the batch with state after it: one sound per press */
+        if(/\brevealed\b/.test(now)&&!/\brevealed\b/.test(was))play('reveal');
+        else if(/\bshown\b/.test(now)&&!/\bshown\b/.test(was))play('results')});evalMusic()});
   document.querySelectorAll('.poll').forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['class'],attributeOldValue:true}));
   document.querySelectorAll('.deck-slide').forEach(s=>s.addEventListener('enter',()=>{play('slide');setTimeout(evalMusic,0)}));
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.poll .reset'))play('reset')});
