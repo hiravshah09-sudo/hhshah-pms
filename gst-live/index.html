@@ -3245,7 +3245,11 @@ const SND=VIEW?{play(){},prime(){},onTree(){},evalMusic(){},timer(){},state(){re
         if(/\brevealed\b/.test(now)&&!/\brevealed\b/.test(was))play('reveal');
         else if(/\bshown\b/.test(now)&&!/\bshown\b/.test(was))play('results')});evalMusic()});
   document.querySelectorAll('.poll').forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['class'],attributeOldValue:true}));
-  let lastSec=null;document.querySelectorAll('.deck-slide').forEach(s=>s.addEventListener('enter',()=>{const sec=(s.parentElement&&s.parentElement.id||'')+'|'+(s.dataset.session||'');
+  function cut(){if(tmr){clearInterval(tmr);tmr=null;tel.style.display='none'}
+    if(!ac)return;const t=ac.currentTime;tok++;if(iv){clearInterval(iv);iv=null}musicOn=false;
+    [sfx,mus].forEach(g=>{try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+0.12);setTimeout(()=>{try{g.disconnect()}catch(x){}},400)}catch(x){}});
+    sfx=ac.createGain();sfx.gain.value=1;sfx.connect(master);mus=ac.createGain();mus.gain.value=0;mus.connect(master)}
+  let lastSec=null;document.querySelectorAll('.deck-slide').forEach(s=>s.addEventListener('enter',()=>{cut();const sec=(s.parentElement&&s.parentElement.id||'')+'|'+(s.dataset.session||'');
     play(lastSec!==null&&sec!==lastSec?'section':'slide');lastSec=sec;setTimeout(evalMusic,0)}));
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.poll .reset'))play('reset')});
 
