@@ -3149,8 +3149,14 @@ const store={get(k,d){try{const v=localStorage.getItem('gst99c3-'+k);return v===
 /* footers */
 ['d1','d2'].forEach(d=>{const L=slides(d);L.forEach((s,i)=>{if(s.classList.contains('title-slide')||s.classList.contains('divider'))return;
   const f=document.createElement('div');f.className='foot';f.innerHTML=`<span class="fs"></span><span class="fn">${d==='d1'?'Day 1':'Day 2'} · ${String(i+1).padStart(2,'0')} / ${L.length}</span>`;f.querySelector('.fs').textContent=s.dataset.src||'';s.appendChild(f)})});
+/* ---------- view: '' = audience screen, 'mirror' / 'next' = inside presenter.html ---------- */
+const VIEW=(new URLSearchParams(location.search).get('view')||'').replace(/[^a-z]/g,'');
+{const st=document.createElement('style');st.textContent='html.embed #ui,html.embed #badge,html.embed #sndbtn,html.embed #notes,html.embed #grid,html.embed #toast,html.embed #sndtimer{display:none!important}'+
+ 'html.presented #ui,html.presented #sndbtn{display:none!important}'+
+ 'html.end #deck{opacity:.12}html.end body::after{content:"End of this day";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#8394B8;font:600 28px/1 sans-serif}';
+ document.head.appendChild(st);if(VIEW)document.documentElement.classList.add('embed')}
 /* ---------- sound (all generated in the browser; no audio files) ---------- */
-const SND=(()=>{
+const SND=VIEW?{play(){},prime(){},onTree(){},evalMusic(){},timer(){},state(){return {}}}:(()=>{
   let ac=null,master=null,sfx=null,mus=null,noiseBuf=null,skipBtn=false;
   let on=store.get('snd-on',true),mode=store.get('snd-mode','poll'); /* music: poll | all | off */
   const N=n=>440*Math.pow(2,(n-69)/12);
@@ -3288,7 +3294,7 @@ function connect(){if(db&&db.close)db.close();tree={};SND.prime();online=false;d
   if(db){db.onConn(v=>{online=v;drawBadge()});db.on(t=>{tree=t||{};SND.onTree(tree);drawBadge();document.querySelectorAll('#'+day+' .poll').forEach(drawPoll);const cur=slides()[idx];const r=cur&&cur.querySelector('.rep');if(r)drawReport(r)})}
   drawQR();drawBadge();lastSig=null;announce()}
 let lastSig=null;
-function announce(){if(!db)return;const cur=slides()[idx];if(!cur)return;const p=cur.querySelector('.poll');let spec;
+function announce(){if(!db||VIEW)return;const cur=slides()[idx];if(!cur)return;const p=cur.querySelector('.poll');let spec;
   if(p){spec=JSON.parse(p.dataset.spec);const st=pst(p.dataset.id);if(st.revealed&&+p.dataset.ans>=0){spec.revealed=true;spec.ans=+p.dataset.ans;spec.why=p.dataset.why}}
   else spec={type:'idle',title:cur.dataset.h||'',sec:cur.dataset.session||''};
   const sig=JSON.stringify(spec);if(sig===lastSig)return;lastSig=sig;spec.ts=Date.now();db.set('/live',spec).catch(()=>{})}
@@ -3318,7 +3324,7 @@ let lastX=0;addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest
 const pst=id=>store.get('p-'+id,{c:[0,0,0,0],shown:false,revealed:false});
 const psave=(id,s)=>store.set('p-'+id,s);
 /* every poll opens with results and answer hidden, whatever was pressed in an earlier test; hand counts are kept */
-['d1','d2'].forEach(d=>POLLS[d].forEach(q=>{const v=pst(q.id);if(v.shown||v.revealed){v.shown=false;v.revealed=false;psave(q.id,v)}}));
+if(!VIEW)['d1','d2'].forEach(d=>POLLS[d].forEach(q=>{const v=pst(q.id);if(v.shown||v.revealed){v.shown=false;v.revealed=false;psave(q.id,v)}}));
 function liveCounts(id,n){const c=new Array(n).fill(0);const v=tree&&tree.votes&&tree.votes[id];if(v)Object.values(v).forEach(x=>{if(Number.isInteger(x)&&x>=0&&x<n)c[x]++});return c}
 function counts(p){const id=p.id||p.dataset.id,n=(p.opts||p.querySelectorAll('.opt')).length,s=pst(id),lc=liveCounts(id,n);return {m:s.c.slice(0,n),l:lc,all:lc.map((v,i)=>v+(s.c[i]||0))}}
 function drawPoll(p){const s=pst(p.dataset.id),C=counts(p),tot=C.all.reduce((a,b)=>a+b,0),ans=+p.dataset.ans;
@@ -3393,6 +3399,46 @@ const m=/^#(d[12])-(\d+)$/.exec(location.hash);
 if(m&&m[1]==='d2'){days.d1.hidden=true;day='d2';days.d2.hidden=false}
 show(day,m?+m[2]-1:0,false);connect();
 addEventListener('hashchange',()=>{const m=/^#(d[12])-(\d+)$/.exec(location.hash);if(m)show(m[1],+m[2]-1,false)});
+/* ---------- presenter view (P): audience screen <-> presenter.html ---------- */
+const BUS=(()=>{const subs=[],seen=new Set();let bc=null;try{bc=new BroadcastChannel('gst99c3-presenter')}catch(e){}
+  const got=m=>{if(!m||!m.id||seen.has(m.id))return;seen.add(m.id);if(seen.size>400)seen.clear();subs.forEach(f=>{try{f(m)}catch(x){console.warn(x)}})};
+  if(bc)bc.onmessage=e=>got(e.data);
+  addEventListener('storage',e=>{if(e.key==='gst99c3-bus'&&e.newValue){try{got(JSON.parse(e.newValue))}catch(x){}}});
+  return {send(m){m.id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);seen.add(m.id);if(bc)try{bc.postMessage(m)}catch(x){}
+      try{localStorage.setItem('gst99c3-bus',JSON.stringify(m))}catch(x){}},on(f){subs.push(f)}}})();
+const TAP='button,.opt,.fq,summary';
+if(!VIEW){
+  let presentedUntil=0;
+  const sendState=()=>{const cur=slides()[idx];if(!cur)return;
+    BUS.send({type:'state',day,idx,n:slides().length,title:cur.dataset.h||'',sec:cur.dataset.session||'',notes:cur.querySelector('.nt').content.textContent,
+      fq:[...cur.querySelectorAll('.fq')].map(f=>f.classList.contains('open')),badge:document.getElementById('badge').textContent,
+      black:document.getElementById('black').style.display==='block',snd:SND.state()})};
+  BUS.on(m=>{
+    if(m.type==='hello'){presentedUntil=Date.now()+6000;document.documentElement.classList.add('presented');sendState();return}
+    if(m.type==='key'){document.body.dispatchEvent(new KeyboardEvent('keydown',{key:m.key,shiftKey:!!m.shift,bubbles:true,cancelable:true}));setTimeout(sendState,80);return}
+    if(m.type==='tap'){if(m.day!==day||m.idx!==idx)return;const el=slides()[idx].querySelectorAll(TAP)[m.n];if(el)el.click();setTimeout(sendState,80);return}});
+  document.querySelectorAll('.deck-slide').forEach(s=>s.addEventListener('enter',()=>setTimeout(sendState,0)));
+  setInterval(()=>{if(Date.now()>presentedUntil)document.documentElement.classList.remove('presented');sendState()},800);
+  const openPresenter=()=>{const w=window.open('presenter.html'+(MOCK?'?mock=1':'')+'#'+day+'-'+(idx+1),'gst99c3presenter','width=1440,height=900');
+    toast(w?'Presenter view opened. Keep THIS window on the projector.':'Pop-up blocked: allow pop-ups for this page, then press P again.')};
+  addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||!e.isTrusted)return;if(e.target.closest&&e.target.closest('input,textarea'))return;
+    if(e.key==='p'||e.key==='P')openPresenter()});
+  const pb=document.createElement('button');pb.type='button';pb.id='bp';pb.title='Presenter view (P)';pb.textContent='Presenter';pb.onclick=openPresenter;
+  document.getElementById('ui').insertBefore(pb,document.getElementById('bn'));
+}else{
+  /* this copy lives inside presenter.html: follow the audience screen, pass clicks and keys to it */
+  BUS.on(m=>{if(m.type!=='state')return;const L=slides(m.day),t=m.idx+(VIEW==='next'?1:0),ti=Math.min(t,L.length-1);
+    document.documentElement.classList.toggle('end',t>=L.length);
+    if(m.day!==day||ti!==idx)show(m.day,ti,false);
+    if(VIEW==='mirror'){const cur=slides()[idx];cur.querySelectorAll('.fq').forEach((f,i)=>f.classList.toggle('open',!!(m.fq||[])[i]));cur.querySelectorAll('.poll').forEach(drawPoll)}});
+  addEventListener('storage',e=>{if(e.key&&e.key.startsWith('gst99c3-p-'))document.querySelectorAll('.poll').forEach(drawPoll)});
+  addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();
+    if(VIEW==='next'){try{parent.postMessage({gstKey:'ArrowRight'},'*')}catch(x){}return}
+    const el=e.target.closest&&e.target.closest(TAP);if(!el)return;const n=[...slides()[idx].querySelectorAll(TAP)].indexOf(el);if(n>=0)BUS.send({type:'tap',day,idx,n})},true);
+  ['keydown','keyup','keypress'].forEach(t=>addEventListener(t,e=>{e.preventDefault();e.stopImmediatePropagation();
+    if(t==='keydown')try{parent.postMessage({gstKey:e.key,shift:e.shiftKey},'*')}catch(x){}},true));
+}
+
 }
 </script>
 </body>

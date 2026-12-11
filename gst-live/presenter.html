@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Presenter view · GSTR-9 &amp; 9C CPE</title>
+<style>
+:root{--bg:#070B18;--panel:#0E1630;--line:#24345E;--cyan:#22D3EE;--text:#E6EDF8;--muted:#8394B8;--amber:#F59E0B;--red:#F87171;--green:#34D399}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.link{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(248,113,113,.18)}
+.link.ok .dot{background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.18)}
+.where{font-size:15px;color:var(--muted)}
+.where b{color:var(--text);font-size:17px}
+.chip{font:600 12px/1 ui-monospace,Consolas,monospace;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.chip.warn{color:#1a1205;background:var(--amber);border-color:var(--amber)}
+.spacer{flex:1}
+.clockbox{display:flex;align-items:center;gap:8px}
+.big{font:700 26px/1 ui-monospace,Consolas,monospace;letter-spacing:1px}
+.small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px}
+  .mid{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;padding:14px 18px;min-height:0}
+.left,.right{display:flex;flex-direction:column;gap:10px;min-height:0}
+.lbl{font:600 11px/1 ui-monospace,Consolas,monospace;color:var(--cyan);letter-spacing:2px;text-transform:uppercase}
+.frame{aspect-ratio:16/9;border:2px solid var(--cyan);border-radius:10px;overflow:hidden;background:#000;flex:none}
+.left .frame{width:min(100%,calc((100vh - 290px)*16/9))}
+.right .frame{max-height:44%;width:auto;max-width:100%}
+.right .frame{width:100%;border-color:#3A4A78;cursor:pointer}
+.frame iframe{width:100%;height:100%;border:0;display:block}
+.notes{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.notes .nh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.notes .nh .t{flex:1;font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notes pre{margin:0;padding:14px 18px;overflow:auto;white-space:pre-wrap;font-family:inherit;font-size:var(--nf,22px);line-height:1.5;flex:1}
+.hint{font-size:12px;color:var(--muted)}
+footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line)}
+button{font:600 14px/1 "Segoe UI",system-ui,sans-serif;color:var(--text);background:#16224A;border:1px solid var(--line);border-radius:9px;padding:11px 14px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--cyan);outline:none}
+button.main{background:var(--cyan);color:#06202A;border-color:var(--cyan);font-size:16px;padding:12px 22px}
+button.danger{border-color:#7F1D1D;color:#FCA5A5}
+button.sm{padding:6px 10px;font-size:12px}
+kbd{font:600 11px ui-monospace,Consolas,monospace;color:var(--muted);margin-left:6px}
+.banner{display:none;background:var(--amber);color:#1a1205;font-weight:600;padding:8px 18px;font-size:14px}
+.banner.show{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div class="link" id="link"><span class="dot"></span><span id="linktxt">Looking for the audience screen…</span></div>
+  <div class="where" id="where"><b>–</b></div>
+  <span class="chip" id="phones">–</span>
+  <span class="chip" id="sound">–</span>
+  <span class="chip" id="blackchip" hidden>SCREEN BLACKED OUT (.)</span>
+  <span class="spacer"></span>
+  <div class="clockbox" title="Time since the session started">
+    <div><div class="small">Elapsed</div><div class="big" id="elapsed">00:00:00</div></div>
+    <button class="sm" id="pause" type="button">Pause</button><button class="sm" id="resetT" type="button">Reset</button>
+  </div>
+  <div><div class="small">Clock</div><div class="big" id="clock">--:--</div></div>
+</header>
+<div class="mid">
+  <div class="banner" id="banner"></div>
+  <main>
+    <section class="left" aria-label="Current slide">
+      <div class="lbl">Now on the projector · click buttons here to use them on screen</div>
+      <div class="frame"><iframe id="cur" title="Current slide"></iframe></div>
+      <div class="hint">Keys work in this window: ← → Space PgUp PgDn (clicker), Enter = reveal / next FAQ, R = results, A–D = hand count, T = timer, S = sound, M = music, X X = disconnect phones, . = black screen, F = full screen for this window.</div>
+    </section>
+    <section class="right">
+      <div class="lbl">Next slide · click to advance</div>
+      <div class="frame" id="nextframe"><iframe id="nxt" title="Next slide" tabindex="-1"></iframe></div>
+      <div class="notes">
+        <div class="nh"><span class="lbl">Notes</span><span class="t" id="ntitle"></span>
+          <button class="sm" id="fminus" type="button" aria-label="Smaller notes text">A−</button><button class="sm" id="fplus" type="button" aria-label="Larger notes text">A+</button></div>
+        <pre id="notes">Open the deck and press P to link this window.</pre>
+      </div>
+    </section>
+  </main>
+</div>
+<footer>
+  <button type="button" data-key="ArrowLeft">◀ Previous</button>
+  <button type="button" class="main" data-key="ArrowRight">Next ▶</button>
+  <span style="width:14px"></span>
+  <button type="button" data-key="Enter">Reveal answer / next FAQ<kbd>Enter</kbd></button>
+  <button type="button" data-key="r">Show results<kbd>R</kbd></button>
+  <button type="button" data-key="t">Timer 20 s<kbd>T</kbd></button>
+  <button type="button" data-key="s">Sound on/off<kbd>S</kbd></button>
+  <button type="button" data-key="m">Music mode<kbd>M</kbd></button>
+  <button type="button" data-key=".">Black screen<kbd>.</kbd></button>
+  <span class="spacer"></span>
+  <button type="button" data-key="1">Day 1</button><button type="button" data-key="2">Day 2</button>
+  <button type="button" class="danger" id="endall">Disconnect all phones<kbd>X X</kbd></button>
+</footer>
+<script>
+(()=>{
+/* same message bus as the deck: BroadcastChannel, with a localStorage fallback */
+const BUS=(()=>{const subs=[],seen=new Set();let bc=null;try{bc=new BroadcastChannel('gst99c3-presenter')}catch(e){}
+  const got=m=>{if(!m||!m.id||seen.has(m.id))return;seen.add(m.id);if(seen.size>400)seen.clear();subs.forEach(f=>f(m))};
+  if(bc)bc.onmessage=e=>got(e.data);
+  addEventListener('storage',e=>{if(e.key==='gst99c3-bus'&&e.newValue){try{got(JSON.parse(e.newValue))}catch(x){}}});
+  return {send(m){m.id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);seen.add(m.id);if(bc)try{bc.postMessage(m)}catch(x){}
+      try{localStorage.setItem('gst99c3-bus',JSON.stringify(m))}catch(x){}},on(f){subs.push(f)}}})();
+const $=id=>document.getElementById(id);
+const get=(k,d)=>{try{const v=localStorage.getItem('gst99c3-pv-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem('gst99c3-pv-'+k,JSON.stringify(v))}catch(e){}};
+
+/* the two slide windows are copies of the deck in follow mode */
+const h=/^#(d[12])-(\d+)$/.exec(location.hash)||[0,'d1','1'];
+const MOCK=new URLSearchParams(location.search).get('mock')==='1'?'&mock=1':'';
+$('cur').src='index.html?view=mirror'+MOCK+'#'+h[1]+'-'+h[2];
+$('nxt').src='index.html?view=next'+MOCK+'#'+h[1]+'-'+(+h[2]+1);
+
+/* notes text size */
+let nf=get('nf',22);const setNf=v=>{nf=Math.max(14,Math.min(40,v));document.body.style.setProperty('--nf',nf+'px');put('nf',nf)};setNf(nf);
+$('fminus').onclick=()=>setNf(nf-2);$('fplus').onclick=()=>setNf(nf+2);
+
+/* elapsed time: starts when you first move to another slide, or press Reset */
+let started=get('started',null),pausedAt=get('pausedAt',null);
+const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':')};
+const startNow=()=>{started=Date.now();pausedAt=null;put('started',started);put('pausedAt',null)};
+$('resetT').onclick=startNow;
+$('pause').onclick=()=>{if(started===null){startNow();return}
+  if(pausedAt===null){pausedAt=Date.now()}else{started+=Date.now()-pausedAt;pausedAt=null;put('started',started)}put('pausedAt',pausedAt)};
+
+/* audience screen state */
+let st=null,lastSeen=0;
+BUS.on(m=>{if(m.type!=='state')return;
+  if(st&&started===null&&(st.idx!==m.idx||st.day!==m.day))startNow();
+  st=m;lastSeen=Date.now();render()});
+function render(){if(!st)return;
+  $('where').innerHTML='<b>'+(st.day==='d1'?'Day 1':'Day 2')+' · Slide '+(st.idx+1)+' of '+st.n+'</b> &nbsp;'+esc(st.sec?st.sec+' · ':'')+esc(st.title);
+  $('ntitle').textContent=st.title||'';
+  if($('notes').dataset.k!==st.day+st.idx){$('notes').textContent=(st.notes||'').trim()||'(No notes for this slide.)';$('notes').scrollTop=0;$('notes').dataset.k=st.day+st.idx}
+  $('phones').textContent=st.badge||'–';
+  const s=st.snd||{};const ml={poll:'music on polls',all:'music always',off:'music off'};
+  const sOK=s.ac&&s.acState==='running';
+  $('sound').textContent=!sOK?'SOUND NOT ENABLED':(s.on?'Sound on · '+(ml[s.mode]||''):'Sound off');
+  $('sound').classList.toggle('warn',!sOK);
+  $('blackchip').hidden=!st.black;
+  const b=$('banner');
+  if(!sOK){b.textContent='Sound is not enabled yet: click once anywhere on the projector screen (the deck window). Browsers allow sound only after a click in that window.';b.classList.add('show')}
+  else b.classList.remove('show')}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* heartbeat: tells the deck a presenter view is open (it then hides its own controls) */
+const hello=()=>BUS.send({type:'hello'});hello();setInterval(hello,2000);
+setInterval(()=>{const ok=Date.now()-lastSeen<3500;$('link').classList.toggle('ok',ok);
+  $('linktxt').textContent=ok?'Linked to the projector screen':'Projector screen not found: open the deck in this browser and press P';
+  const now=new Date();$('clock').textContent=now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  $('elapsed').textContent=started===null?'00:00:00':fmt((pausedAt||Date.now())-started);$('pause').textContent=pausedAt?'Resume':'Pause'},500);
+
+/* keys and buttons -> the projector screen */
+const LOCAL=new Set(['n','N','o','O','p','P','f','F','Escape','Tab','Shift','Control','Alt','Meta']);
+function sendKey(key,shift){BUS.send({type:'key',key,shift:!!shift})}
+function onKey(key,shift,e){if(key==='f'||key==='F'){try{if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen()}catch(x){}return}
+  if(LOCAL.has(key))return;if(e&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','PageUp','PageDown','Home','End','Enter'].includes(key))e.preventDefault();sendKey(key,shift)}
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.closest&&e.target.closest('input,textarea'))return;
+  if(e.target.closest&&e.target.closest('button')&&(e.key===' '||e.key==='Enter'))return;onKey(e.key,e.shiftKey,e)});
+addEventListener('message',e=>{const d=e.data;if(d&&typeof d.gstKey==='string')onKey(d.gstKey,d.shift,null)});
+document.querySelectorAll('footer [data-key]').forEach(b=>b.addEventListener('click',()=>{sendKey(b.dataset.key,false);b.blur()}));
+const eb=$('endall'),EBT=eb.innerHTML;
+eb.addEventListener('click',()=>{if(eb.dataset.arm){delete eb.dataset.arm;eb.innerHTML=EBT;sendKey('x');setTimeout(()=>sendKey('x'),150);return}
+  eb.dataset.arm=1;eb.textContent='Click again to disconnect all phones';setTimeout(()=>{if(eb.dataset.arm){delete eb.dataset.arm;eb.innerHTML=EBT}},4000)});
+})();
+</script>
+</body>
+</html>
