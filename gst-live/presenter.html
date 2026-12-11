@@ -117,12 +117,14 @@ let nf=get('nf',22);const setNf=v=>{nf=Math.max(14,Math.min(40,v));document.body
 $('fminus').onclick=()=>setNf(nf-2);$('fplus').onclick=()=>setNf(nf+2);
 
 /* elapsed time: starts when you first move to another slide, or press Reset */
-let started=get('started',null),pausedAt=get('pausedAt',null);
+/* kept per presenter window (survives a refresh, starts fresh in a newly opened presenter view) */
+const sget=(k,d)=>{try{const v=sessionStorage.getItem('gst99c3-pv-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},sput=(k,v)=>{try{sessionStorage.setItem('gst99c3-pv-'+k,JSON.stringify(v))}catch(e){}};
+let started=sget('started',null),pausedAt=sget('pausedAt',null);
 const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':')};
-const startNow=()=>{started=Date.now();pausedAt=null;put('started',started);put('pausedAt',null)};
+const startNow=()=>{started=Date.now();pausedAt=null;sput('started',started);sput('pausedAt',null)};
 $('resetT').onclick=startNow;
 $('pause').onclick=()=>{if(started===null){startNow();return}
-  if(pausedAt===null){pausedAt=Date.now()}else{started+=Date.now()-pausedAt;pausedAt=null;put('started',started)}put('pausedAt',pausedAt)};
+  if(pausedAt===null){pausedAt=Date.now()}else{started+=Date.now()-pausedAt;pausedAt=null;sput('started',started)}sput('pausedAt',pausedAt)};
 
 /* audience screen state */
 let st=null,lastSeen=0;
